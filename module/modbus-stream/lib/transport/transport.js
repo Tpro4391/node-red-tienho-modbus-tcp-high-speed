@@ -77,9 +77,20 @@ BaseTransport.prototype.retrySend = function (data, retries, retry, next) {
 	var transport = this;
 
 	call_queue(this.beforerequest, function () {
-		transport.write(data, function () {
+		transport.write(data, function (writeErr) {
+			var k = data.__callback_key || "-";
+
+			// [patched] the socket refused the write (destroyed / reset): fail immediately
+			if (writeErr) {
+				if (transport.callbacks) delete transport.callbacks[k];
+
+				var err = new Error("Write failed: " + writeErr.message);
+				err.isConnectionLost = true;
+
+				return next(err);
+			}
+
 			call_queue(transport.afterrequest, function () {
-				var k = data.__callback_key || "-";
 
 				if (retries > 0) {
 					transport.retryTimer[k] = setTimeout(function () {
@@ -89,8 +100,14 @@ BaseTransport.prototype.retrySend = function (data, retries, retry, next) {
 				} else {
 					transport.retryTimer[k] = setTimeout(function () {
 						delete transport.retryTimer[k];
+						// [patched] forget the callback, otherwise a late reply would call it again
+						// and the callbacks map would grow forever on devices that time out
+						if (transport.callbacks) delete transport.callbacks[k];
 
-						return next(pdu.Exception.error("GatewayTargetDeviceFailedToRespond"));
+						var err = pdu.Exception.error("GatewayTargetDeviceFailedToRespond");
+						err.isTimeout = true;
+
+						return next(err);
 					}, retry);
 				}
 			});
@@ -107,7 +124,16 @@ BaseTransport.prototype.clearSend = function () {
 BaseTransport.prototype.listen = function () {
 	var transport = this;
 	var handle    = function (data) {
-		var req = transport.unwrap(data);
+		var req;
+
+		// [patched] never let a malformed frame throw inside the socket "data" handler:
+		// that would be an uncaught exception and would crash the whole Node-RED process.
+		try {
+			req = transport.unwrap(data);
+		} catch (err) {
+			transport.emit("error", err);
+			return;
+		}
 
 		// not complete
 		if (req === false) return;

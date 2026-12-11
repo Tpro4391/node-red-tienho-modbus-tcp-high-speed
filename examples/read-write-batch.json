@@ -1,0 +1,153 @@
+[
+  {
+    "id": "a1b2c3d4e5f60001",
+    "type": "inject",
+    "name": "Read HR 0..9 (FC3)",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"unitid\":1,\"functioncode\":3,\"address\":0,\"quantity\":10}",
+    "payloadType": "json",
+    "x": 170,
+    "y": 80,
+    "wires": [
+      [
+        "a1b2c3d4e5f60010"
+      ]
+    ]
+  },
+  {
+    "id": "a1b2c3d4e5f60005",
+    "type": "inject",
+    "name": "Read 2 FLOAT (HR 20..23, CDAB)",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"unitid\":1,\"functioncode\":3,\"address\":20,\"quantity\":4,\"type\":\"FLOAT\",\"order\":\"CDAB\",\"precision\":2}",
+    "payloadType": "json",
+    "x": 190,
+    "y": 280,
+    "wires": [
+      [
+        "a1b2c3d4e5f60010"
+      ]
+    ]
+  },
+  {
+    "id": "a1b2c3d4e5f60002",
+    "type": "inject",
+    "name": "Read coils 0..15 (FC1)",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"unitid\":1,\"functioncode\":1,\"address\":0,\"quantity\":16}",
+    "payloadType": "json",
+    "x": 170,
+    "y": 130,
+    "wires": [
+      [
+        "a1b2c3d4e5f60010"
+      ]
+    ]
+  },
+  {
+    "id": "a1b2c3d4e5f60003",
+    "type": "inject",
+    "name": "Write HR 100 = -5 (FC6)",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"unitid\":1,\"functioncode\":6,\"address\":100,\"value\":-5}",
+    "payloadType": "json",
+    "x": 170,
+    "y": 180,
+    "wires": [
+      [
+        "a1b2c3d4e5f60010"
+      ]
+    ]
+  },
+  {
+    "id": "a1b2c3d4e5f60004",
+    "type": "inject",
+    "name": "Batch: 2 devices",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "[{\"modbus_ip\":\"192.168.0.100\",\"unitid\":1,\"functioncode\":3,\"address\":0,\"quantity\":5},{\"modbus_ip\":\"192.168.0.100\",\"unitid\":1,\"functioncode\":16,\"address\":200,\"values\":[1,2,3]},{\"modbus_ip\":\"192.168.0.101\",\"unitid\":1,\"functioncode\":4,\"address\":0,\"quantity\":2}]",
+    "payloadType": "json",
+    "x": 150,
+    "y": 230,
+    "wires": [
+      [
+        "a1b2c3d4e5f60010"
+      ]
+    ]
+  },
+  {
+    "id": "a1b2c3d4e5f60010",
+    "type": "modbus-tcp-ip",
+    "name": "Modbus-TCP Flexi Getter",
+    "ip": "192.168.0.100",
+    "port": 502,
+    "logerror": true,
+    "connectTimeout": 3000,
+    "responseTimeout": 2000,
+    "idleTimeout": 10000,
+    "maxQueue": 1000,
+    "x": 450,
+    "y": 150,
+    "wires": [
+      [
+        "a1b2c3d4e5f60020"
+      ]
+    ],
+    "decode": true,
+    "defaultType": "none",
+    "defaultOrder": "ABCD"
+  },
+  {
+    "id": "a1b2c3d4e5f60020",
+    "type": "debug",
+    "name": "result",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 670,
+    "y": 150,
+    "wires": []
+  }
+]

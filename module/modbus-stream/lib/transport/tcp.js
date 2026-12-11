@@ -15,9 +15,17 @@ function Transport(stream, options) {
 	this.callbacks     = {};
 	this.buffer        = null;
 
-	this.stream.on("end", function () {
+	// [patched] also react to "close" (socket destroyed / reset without a FIN), emit only once
+	var closeEmitted = false;
+	var emitClose = function () {
+		if (closeEmitted) return;
+		closeEmitted = true;
+		transport.closed = true;
 		transport.emit("close");
-	});
+	};
+
+	this.stream.on("end", emitClose);
+	this.stream.on("close", emitClose);
 }
 util.inherits(Transport, BaseTransport);
 
@@ -64,6 +72,29 @@ Transport.prototype.close = function (next) {
 	this.stream.end(next);
 };
 
+// [patched] fail every request that is still waiting for an answer (used when the socket is lost)
+Transport.prototype.flush = function (err) {
+	var callbacks = this.callbacks;
+	var k;
+
+	this.callbacks = {};
+
+	for (k in this.retryTimer) {
+		clearTimeout(this.retryTimer[k]);
+	}
+	this.retryTimer = {};
+
+	for (k in callbacks) {
+		if (typeof callbacks[k] != "function") continue;
+
+		try {
+			callbacks[k](err);
+		} catch (e) {
+			// ignore
+		}
+	}
+};
+
 Transport.prototype.pending = function () {
 	return (this.buffer !== null && this.buffer.length);
 };
@@ -76,6 +107,17 @@ Transport.prototype.unwrap = function (data) {
 
 	var length = this.buffer.readUInt16BE(4);
 
+	// [patched] a MBAP length must be 2..254 (unit id + function code + data). Anything else means
+	// the stream is out of sync: drop the buffer and let the caller reconnect instead of crashing.
+	if (length < 2 || length > 254) {
+		this.buffer = null;
+
+		var err = new Error("Malformed Modbus TCP frame (length " + length + ")");
+		err.code = "EBADFRAME";
+
+		throw err;
+	}
+
 	if (this.buffer.length < length + 6) return false;
 
 	var unwrapped = {
@@ -87,6 +129,20 @@ Transport.prototype.unwrap = function (data) {
 		stream        : this.stream
 	};
 	unwrapped.__callback_key = [ unwrapped.transactionId, unwrapped.unitId, unwrapped.pdu.readUInt8(0) & 0x7F ].join(":");
+
+	if (typeof this.callbacks[unwrapped.__callback_key] != "function") {
+		// [patched] some devices / gateways answer with a different unit id (e.g. 0 -> 1, or 255).
+		// Fall back to matching on transaction id + function code only.
+		var prefix = unwrapped.transactionId + ":";
+		var suffix = ":" + (unwrapped.pdu.readUInt8(0) & 0x7F);
+
+		for (var k in this.callbacks) {
+			if (k.indexOf(prefix) === 0 && k.slice(-suffix.length) === suffix && typeof this.callbacks[k] == "function") {
+				unwrapped.__callback_key = k;
+				break;
+			}
+		}
+	}
 
 	if (typeof this.callbacks[unwrapped.__callback_key] == "function") {
 		unwrapped.callback = this.callbacks[unwrapped.__callback_key];

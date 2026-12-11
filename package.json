@@ -1,10 +1,22 @@
 {
   "name": "node-red-tienho-modbus-tcp-high-speed",
-  "version": "2.2.0",
+  "version": "2.4.0",
   "description": "High-speed realtime MODBUS TCP/IP node with Connection Pool and batch processing support.",
   "main": "modbus-tcp-ip.js",
+  "files": [
+    "modbus-tcp-ip.js",
+    "modbus-tcp-ip.html",
+    "lib/",
+    "module/modbus-stream/lib/",
+    "module/modbus-stream/LICENSE",
+    "module/modbus-stream/package.json",
+    "examples/",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node test/harness.js modbus-tcp-ip.js",
+    "bench": "node test/bench-decode.js"
   },
   "author": "TienHo",
   "license": "MIT",
@@ -16,11 +28,17 @@
     "modbus",
     "tcp",
     "high-speed",
-    "connection-pool"
+    "connection-pool",
+    "float",
+    "data-types"
   ],
   "node-red": {
+    "version": ">=1.0.0",
     "nodes": {
       "modbus-tcp-ip": "modbus-tcp-ip.js"
     }
+  },
+  "engines": {
+    "node": ">=12"
   }
 }

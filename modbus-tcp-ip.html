@@ -1,99 +1,188 @@
 <script type="text/javascript">
-    RED.nodes.registerType('modbus-tcp-ip',{
+    RED.nodes.registerType('modbus-tcp-ip', {
         category: 'function',
         color: '#D8BFD8',
         defaults: {
-            name: {value:"Modbus-TCP Flexi Getter"},
-            ip: {value:"192.168.0.100", type:"string"},
-            port: {value:502, validate:RED.validators.number()},
-            logerror: {value:true },
-            connectTimeout: {value:3000, validate:RED.validators.number()},
-            idleTimeout: {value:10000, validate:RED.validators.number()}
+            name: { value: "Modbus-TCP Flexi Getter" },
+            ip: { value: "192.168.0.100" },
+            port: { value: 502, validate: RED.validators.number(true) },
+            logerror: { value: true },
+            connectTimeout: { value: 3000, validate: RED.validators.number(true) },
+            responseTimeout: { value: 2000, validate: RED.validators.number(true) },
+            idleTimeout: { value: 10000, validate: RED.validators.number(true) },
+            maxQueue: { value: 1000, validate: RED.validators.number(true) },
+            decode: { value: true },
+            defaultType: { value: "none" },
+            defaultOrder: { value: "ABCD" }
         },
-        inputs:1,
-        outputs:1,
+        oneditprepare: function () {
+            var toggle = function () {
+                $(".modbus-decode-row").toggle($("#node-input-decode").is(":checked"));
+            };
+            $("#node-input-decode").on("change", toggle);
+            if (this.decode === undefined) $("#node-input-decode").prop("checked", true);
+            toggle();
+        },
+        inputs: 1,
+        outputs: 1,
         icon: "bridge.png",
-        label: function() {
-            return this.name||"modbus-tcp-ip";
+        label: function () {
+            return this.name || "modbus-tcp-ip";
+        },
+        labelStyle: function () {
+            return this.name ? "node_label_italic" : "";
         }
     });
 </script>
 
-<script type="text/x-red" data-template-name="modbus-tcp-ip">
+<script type="text/html" data-template-name="modbus-tcp-ip">
     <div class="form-row">
-        <label for="node-input-name"><i class="icon-tag"></i>Name</label>
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
         <input type="text" id="node-input-name" placeholder="Name">
-      
     </div>
     <div class="form-row">
-            <label for="node-input-ip"><i class="icon-tag"></i>IP</label>
-            <input type="text" id="node-input-ip" placeholder="IP">
+        <label for="node-input-ip"><i class="fa fa-globe"></i> IP</label>
+        <input type="text" id="node-input-ip" placeholder="192.168.0.100">
     </div>
-    <div class=form-row>
-            <label for="node-input-port"><i class="icon-tag"></i>Port</label>
-            <input type="text" id="node-input-port" placeholder="Port">
+    <div class="form-row">
+        <label for="node-input-port"><i class="fa fa-random"></i> Port</label>
+        <input type="text" id="node-input-port" placeholder="502" style="width:100px">
     </div>
-    <div class=form-row>
-            <label for="node-input-connectTimeout"><i class="icon-time"></i> Connect Timeout (ms)</label>
-            <input type="text" id="node-input-connectTimeout" placeholder="3000">
+    <div class="form-row">
+        <label for="node-input-connectTimeout"><i class="fa fa-clock-o"></i> Connect (ms)</label>
+        <input type="text" id="node-input-connectTimeout" placeholder="3000" style="width:100px">
+        <span style="margin-left:8px;opacity:.7">max time to open the TCP connection</span>
     </div>
-    <div class=form-row>
-            <label for="node-input-idleTimeout"><i class="icon-time"></i> Idle Timeout (ms)</label>
-            <input type="text" id="node-input-idleTimeout" placeholder="10000">
+    <div class="form-row">
+        <label for="node-input-responseTimeout"><i class="fa fa-clock-o"></i> Response (ms)</label>
+        <input type="text" id="node-input-responseTimeout" placeholder="2000" style="width:100px">
+        <span style="margin-left:8px;opacity:.7">max wait for each reply</span>
     </div>
-    <div class=form-row>
-            <label for="node-input-logerror"><i class="icon-tag"></i>Log Errors</label>
-            <input type="checkbox" id="node-input-logerror">
+    <div class="form-row">
+        <label for="node-input-idleTimeout"><i class="fa fa-clock-o"></i> Idle (ms)</label>
+        <input type="text" id="node-input-idleTimeout" placeholder="10000" style="width:100px">
+        <span style="margin-left:8px;opacity:.7">0 = keep the connection open</span>
+    </div>
+    <div class="form-row">
+        <label for="node-input-maxQueue"><i class="fa fa-list"></i> Max Queue</label>
+        <input type="text" id="node-input-maxQueue" placeholder="1000" style="width:100px">
+        <span style="margin-left:8px;opacity:.7">pending requests per device, 0 = unlimited</span>
+    </div>
+    <div class="form-row">
+        <label for="node-input-decode"><i class="fa fa-cogs"></i> Decode data</label>
+        <input type="checkbox" id="node-input-decode" style="display:inline-block;width:auto;vertical-align:top;">
+        <span style="margin-left:8px;opacity:.7">off = raw buffer only (fastest)</span>
+    </div>
+    <div class="form-row modbus-decode-row">
+        <label for="node-input-defaultType"><i class="fa fa-cube"></i> Default type</label>
+        <select id="node-input-defaultType" style="width:160px">
+            <option value="none">none (registers)</option>
+            <option value="INT16">INT16</option>
+            <option value="UINT16">UINT16</option>
+            <option value="INT32">INT32</option>
+            <option value="UINT32">UINT32</option>
+            <option value="FLOAT32">FLOAT32</option>
+            <option value="INT64">INT64</option>
+            <option value="UINT64">UINT64</option>
+            <option value="FLOAT64">FLOAT64</option>
+            <option value="STRING">STRING</option>
+        </select>
+        <span style="margin-left:8px;opacity:.7">used when msg has no <code>type</code></span>
+    </div>
+    <div class="form-row modbus-decode-row">
+        <label for="node-input-defaultOrder"><i class="fa fa-exchange"></i> Default order</label>
+        <select id="node-input-defaultOrder" style="width:160px">
+            <option value="ABCD">ABCD (big-endian)</option>
+            <option value="CDAB">CDAB (word swap)</option>
+            <option value="BADC">BADC (byte swap)</option>
+            <option value="DCBA">DCBA (little-endian)</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="node-input-logerror"><i class="fa fa-exclamation-triangle"></i> Log Errors</label>
+        <input type="checkbox" id="node-input-logerror" style="display:inline-block;width:auto;vertical-align:top;">
     </div>
 </script>
 
-<script type="text/x-red" data-help-name="modbus-tcp-ip">
-    <p>A high-speed, robust Modbus TCP/IP node with an integrated Connection Pool and batch processing support.</p>
-    
+<script type="text/html" data-help-name="modbus-tcp-ip">
+    <p>A high-speed, robust Modbus TCP/IP master node with an integrated connection pool, a per-device request queue and batch processing.</p>
+
     <h3>Inputs</h3>
     <dl class="message-properties">
         <dt>payload <span class="property-type">object | array</span></dt>
-        <dd>The configuration of the query or queries to execute.</dd>
+        <dd>One request object, or an array of request objects (batch).</dd>
     </dl>
 
-    <h3>Payload properties (for Single Object)</h3>
+    <h3>Request properties</h3>
     <dl class="message-properties">
         <dt>functioncode <span class="property-type">number</span></dt>
-        <dd>Modbus function code (1: Read Coils, 2: Read Discrete Inputs, 3: Read Holding Registers, 4: Read Input Registers, 5: Write Single Coil, 6: Write Single Register, 15: Write Multiple Coils, 16: Write Multiple Registers).</dd>
-        
+        <dd>1: Read Coils, 2: Read Discrete Inputs, 3: Read Holding Registers, 4: Read Input Registers,
+            5: Write Single Coil, 6: Write Single Register, 15: Write Multiple Coils, 16: Write Multiple Registers.</dd>
+
         <dt>address <span class="property-type">number</span></dt>
-        <dd>The start address to read or write (>= 0).</dd>
+        <dd>Start address, 0..65535.</dd>
 
         <dt>quantity <span class="property-type">number</span></dt>
-        <dd>The number of registers/coils to read (required for FC 1, 2, 3, 4).</dd>
+        <dd>Number of items to read (FC 1, 2: 1..2000 · FC 3, 4: 1..125).</dd>
 
-        <dt>value <span class="property-type">number | boolean</span></dt>
-        <dd>The value to write (required for FC 5, 6).</dd>
+        <dt>value <span class="property-type">number | boolean | string</span></dt>
+        <dd>Value to write (FC 5, 6). FC 5 accepts <code>true/false</code>, <code>1/0</code>, <code>"on"/"off"</code>.
+            FC 6 accepts -32768..65535 (negative numbers are written as signed 16-bit).</dd>
 
         <dt>values <span class="property-type">array</span></dt>
-        <dd>Array of values/numbers to write (required for FC 15, 16).</dd>
+        <dd>Values to write (FC 15: up to 1968 coils · FC 16: up to 123 registers), same rules as <code>value</code>.</dd>
 
         <dt>unitid <span class="property-type">number</span></dt>
-        <dd>The Modbus unit ID / Slave ID.</dd>
+        <dd>Modbus unit ID / slave ID, 0..255.</dd>
+
+        <dt class="optional">type <span class="property-type">string</span></dt>
+        <dd>FC 3/4 only: decode the registers into <code>values</code>.
+            <code>INT16</code>, <code>UINT16</code>, <code>INT32</code>, <code>UINT32</code>, <code>FLOAT32</code> (<code>FLOAT</code>),
+            <code>INT64</code>, <code>UINT64</code>, <code>FLOAT64</code> (<code>DOUBLE</code>), <code>STRING</code>, or <code>none</code>.
+            <code>quantity</code> is still counted in registers and must be a multiple of 2 for 32-bit and 4 for 64-bit types.</dd>
+
+        <dt class="optional">order <span class="property-type">string</span></dt>
+        <dd>Byte / word order: <code>ABCD</code> (default, Modbus standard), <code>CDAB</code> (word swap),
+            <code>BADC</code> (byte swap), <code>DCBA</code> (little-endian).</dd>
+
+        <dt class="optional">scale <span class="property-type">number</span></dt>
+        <dd>Multiply every decoded value, e.g. <code>0.1</code>.</dd>
+
+        <dt class="optional">precision <span class="property-type">number</span></dt>
+        <dd>Round decoded values to this number of decimals (0..15).</dd>
 
         <dt>modbus_ip / ip <span class="property-type">string</span></dt>
-        <dd>Optional IP address (overrides UI config).</dd>
+        <dd>Optional IP address (overrides the node setting).</dd>
 
         <dt>modbus_port / port <span class="property-type">number</span></dt>
-        <dd>Optional TCP port (overrides UI config).</dd>
+        <dd>Optional TCP port (overrides the node setting).</dd>
     </dl>
 
     <h3>Outputs</h3>
     <dl class="message-properties">
         <dt>payload <span class="property-type">object | array</span></dt>
-        <dd>Returns the detailed result object(s) containing:
+        <dd>Result object(s), in the same order as the requests:
             <ul>
                 <li><code>ip</code>, <code>port</code>, <code>address</code>, <code>unitid</code>, <code>functioncode</code></li>
-                <li><code>status</code>: "success" or "error"</li>
-                <li><code>buffer</code>: Raw response buffer</li>
-                <li><code>error</code>: Error message string if failed</li>
-                <li><code>durationMs</code>: Execution response time</li>
+                <li><code>status</code>: <code>"success"</code> or <code>"error"</code></li>
+                <li><code>buffer</code>: raw data bytes of the reply (packed bits for FC 1/2, 2 bytes per register for FC 3/4)</li>
+                <li><code>data</code>: decoded values for reads — booleans for FC 1/2, unsigned 16-bit numbers for FC 3/4</li>
+                <li><code>values</code>: array of typed values when <code>type</code> is set (FC 3/4) — always an array, even with a single value.
+                    64-bit integers outside ±2<sup>53</sup> are returned as strings.</li>
+                <li><code>type</code>: the data type that was applied</li>
+                <li><code>error</code>: error message when the request failed</li>
+                <li><code>durationMs</code>: response time</li>
             </ul>
         </dd>
     </dl>
+
+    <h3>Details</h3>
+    <p>All requests to the same <code>ip:port</code> share one TCP connection and are sent one at a time, in arrival order,
+       even when they come from different messages. Different devices are processed in parallel.</p>
+    <p>In a batch, a connection failure skips the remaining requests to the same device, and a response timeout
+       skips the remaining requests to the same unit ID — so one dead device does not block the whole batch.</p>
+    <p><b>Decode data</b>: when unchecked, reads only return the raw <code>buffer</code> — no <code>data</code>
+       and no typed <code>values</code>, and <code>type</code> is ignored. Use it for the highest throughput when you decode elsewhere.</p>
+    <p><b>Max Queue</b> protects against unbounded memory growth and latency when messages arrive faster than the device can answer:
+       extra requests return the error <code>Queue full ...</code> immediately.</p>
 </script>
